@@ -8,7 +8,8 @@ from PIL import Image
 
 from .gate import check, thresholds
 from .models import MODELS
-from .run import read_jsonl
+from .run import load_prompts, read_jsonl
+from .review import final_verdicts, human_verdicts, ROOT
 
 CSS = """
 :root{--bg:#fbfbfa;--fg:#1d1d1b;--mute:#6b6b66;--line:#e3e2dd;--card:#fff;--bad:#c4372b;--good:#2f7d4f;--best:#eef5ef}
@@ -27,7 +28,7 @@ th{font-weight:600;color:var(--mute);font-size:13px}td.best{background:var(--bes
 figure{margin:0 0 8px;background:var(--card);border:2px solid transparent;border-radius:4px;overflow:hidden}
 figure.fail{border-color:var(--bad)}figure img{display:block;width:100%;height:auto}
 figcaption{padding:4px 8px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-figcaption .r{color:var(--bad);display:block}figcaption .j{color:var(--good);display:block}
+figcaption .r{color:var(--bad);display:block}figcaption .j{color:var(--good);display:block}figcaption .a{color:#b07d1a;display:block;font-weight:600}
 """
 
 
@@ -54,6 +55,8 @@ def build(run_dir):
     judge_name = jfiles[0].stem.removeprefix("judge_") if jfiles else None
     judged = {(r["model"], r["prompt_id"], r["seed"]): r for r in read_jsonl(jfiles[0])} if jfiles else {}
     evals = [json.loads(f.read_text()) for f in sorted(run_dir.glob("eval_judge_*.json"))]
+    final = final_verdicts(run_dir, load_prompts(ROOT / "prompts.yaml"))
+    human = human_verdicts(run_dir)
 
     out = run_dir / "report"
     (out / "thumbs").mkdir(parents=True, exist_ok=True)
@@ -78,12 +81,14 @@ def build(run_dir):
             "n": len(g), "warm_s": st.mean(secs) if secs else None, "cold_s": max(cold) if cold else None,
             "vram_gb": vram[m] / 1024 if vram[m] else None, "clip": st.mean(per(m, "clip")),
             "aesthetic": st.mean(per(m, "aesthetic")), "pass": sum(g) / len(g), "diversity": st.mean(d) if d else None,
-            "judge_pass": (lambda j: sum(j) / len(j) if j else None)([v["passed"] for k, v in judged.items() if k[0] == m])})
+            "judge_pass": (lambda j: sum(j) / len(j) if j else None)([v["passed"] for k, v in judged.items() if k[0] == m]),
+            "final_pass": (lambda f: sum(f) / len(f) if f else None)([v[0] for k, v in final.items() if k[0] == m and v[0] is not None]),
+            "awaiting": sum(1 for k, v in final.items() if k[0] == m and v[0] is None)})
 
     # best per column: lower is better for time and VRAM, higher for the rest
     lower = {"warm_s", "cold_s", "vram_gb"}
     best = {}
-    for col in ("warm_s", "cold_s", "vram_gb", "clip", "aesthetic", "pass", "diversity", "judge_pass"):
+    for col in ("warm_s", "cold_s", "vram_gb", "clip", "aesthetic", "pass", "diversity", "judge_pass", "final_pass"):
         vals = [s[col] for s in summary if s[col] is not None]
         if vals:
             best[col] = (min if col in lower else max)(vals)
@@ -100,17 +105,19 @@ def build(run_dir):
          f"{len(cfg['seeds'])} seeds · {size[0]}×{size[1]} · RTX 3070 Ti 8 GB · ComfyUI API</p>",
          "<h2>Summary</h2><table><tr><th>Model</th><th>License</th><th>Steps</th><th>Images</th>"
          "<th>Sec/image</th><th>First image (load)</th><th>Peak VRAM</th><th>CLIP score</th><th>Aesthetic</th>"
-         "<th>Seed diversity</th><th>Gate pass</th><th>Judge pass</th></tr>"]
+         "<th>Seed diversity</th><th>Gate pass</th><th>Judge pass</th><th>Final pass</th><th>Awaiting review</th></tr>"]
     for s in summary:
         h.append(f"<tr><td>{esc(s['label'])}</td><td>{esc(s['license'])}</td><td>{s['steps']}</td><td>{s['n']}</td>"
                  + cell(s, "warm_s", "{:.1f} s") + cell(s, "cold_s", "{:.0f} s") + cell(s, "vram_gb", "{:.1f} GB")
                  + cell(s, "clip", "{:.1f}") + cell(s, "aesthetic", "{:.2f}") + cell(s, "diversity", "{:.3f}")
-                 + cell(s, "pass", "{:.0%}") + cell(s, "judge_pass", "{:.0%}") + "</tr>")
+                 + cell(s, "pass", "{:.0%}") + cell(s, "judge_pass", "{:.0%}")
+                 + cell(s, "final_pass", "{:.0%}") + f"<td>{s['awaiting']}</td></tr>")
     h.append("</table><p class='note'>Sec/image excludes the first image per model, which includes loading. "
              "Peak VRAM is ComfyUI's process; ComfyUI offloads to RAM when the card is full. CLIP score = prompt "
              "adherence (100 × cosine, ViT-L/14). Aesthetic = LAION predictor, 1–10. Seed diversity = 1 − mean "
              "similarity between seeds of the same prompt. Judge pass = share of images where the VLM judge "
-             f"({esc(judge_name or 'not run')}) answered yes to every check. Best value per column highlighted.</p>")
+             f"({esc(judge_name or 'not run')}) answered yes to every check. Final pass = human verdict where there is one, else judge, else gate; "
+             "images whose prompt has human checks wait for review (imgbench review). Best value per column highlighted.</p>")
     if evals:
         h.append("<h2>Judges measured against manual review</h2><table><tr><th>Judge</th><th>Labelled images</th>"
                  "<th>Agreement</th><th>Bad images caught</th><th>Good images rejected</th><th>Sec/image</th></tr>")
@@ -163,6 +170,13 @@ def build(run_dir):
                     no = [c["question"] for c in judged[k]["checks"] if c["answer"] != "yes"]
                     reasons += (f"<span class='r'>judge: no to {esc('; '.join(no))}</span>" if no
                                 else "<span class='j'>judge: all checks yes</span>")
+                fv, src = final.get(k, (None, ""))
+                if k in human:
+                    hv = human[k]
+                    reasons += (f"<span class='{'j' if fv else 'r'}'><b>you: {esc(hv['verdict'])}</b>"
+                                f"{' — ' + esc(hv['reason']) if hv.get('reason') else ''}</span>")
+                elif fv is None:
+                    reasons += "<span class='a'>awaiting human review</span>"
                 h.append(f"<figure class='{'' if g['passed'] else 'fail'}'><a href='../{esc(s['file'])}'>"
                          f"<img loading='lazy' src='thumbs/{k[0]}_{k[1]}_s{k[2]:04d}.jpg' alt='{esc(pid)} seed {k[2]}'></a>"
                          f"<figcaption>seed {k[2]} · {s['clip']:.1f} · {s['aesthetic']:.2f} · {r['seconds']:.1f} s"

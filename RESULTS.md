@@ -97,3 +97,33 @@ to use, not on everything.
 
 **Next:** add a check for invented watermarks/logos to every prompt (klein put
 fake logos in the corners of 4 fantasy images), and grow the labelled set.
+
+## Update: a human review step
+
+Some things a judge shouldn't decide alone, like whether a knitting portrait
+looks like a real photograph or whether distant crowd faces hold up. These
+prompts now have `human_checks` in `prompts.yaml`. `imgbench review RUN` opens
+a local page with every image that needs a person: images with human checks,
+images the judge failed, and images where gate and judge disagree (32 of 96
+in this run). Verdicts are saved to `runs/<run>/review.jsonl` and win over
+judge and gate.
+
+Final pass rate after review (run `2026-12-19_validate`, 32 images per model):
+
+| Model | Gate | Judge (qwen3-vl) | Final, after human review |
+|---|---|---|---|
+| Z-Image Turbo | 94 % | 94 % | **91 %** |
+| FLUX.2 klein 4B | 94 % | 88 % | **81 %** |
+| RealVisXL V5 | 94 % | 56 % | **47 %** |
+
+**The judge measured against the human review** (49 images, labels.yaml plus
+the review, the review wins where both exist): 20/26 bad images caught, 0/23
+good images rejected, 88 % agreement. Five of the six misses are exactly the
+human-check cases: crowd faces (klein and RealVisXL, both seeds) and one
+RealVisXL knitting portrait where she isn't knitting. The judge isn't asked
+those questions, so this is the gap the review step covers. The sixth miss is
+a Z-Image poster the reviewer called borderline.
+
+**What the human review changed:** klein loses both crowd images to bad
+distant faces; Z-Image's crowd images pass. That moves the ranking for scenes
+with people: Z-Image first, klein second.

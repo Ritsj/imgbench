@@ -5,7 +5,8 @@
                                              generate, then score and write the report
     imgbench score RUN | imgbench report RUN redo one stage of a run
     imgbench judge RUN [--model M] [--labelled]  VLM judge answers each prompt's checks
-    imgbench evaluate RUN [--model M]        judge vs the manual review in labels.yaml
+    imgbench review RUN [--all]              human review page: pass/fail what the models can't settle
+    imgbench evaluate RUN [--model M]        judge vs human verdicts (review + labels.yaml)
     imgbench gate IMAGE --prompt "..." [--check "Is ...?"]...
                                              pass/fail one image (exit 1 on fail), JSON out
     imgbench status [--json]                 job state for the dashboard
@@ -70,7 +71,10 @@ def do_evaluate(d, model):
     f = d / f"judge_{model.replace(':', '_').replace('/', '_')}.jsonl"
     if not f.exists():
         sys.exit(f"no judge results {f.name}: run `imgbench judge {d.name} --model {model}` first")
-    e = evaluate(f, load_labels(jobs.ROOT / "labels.yaml"))
+    from .review import human_verdicts
+    labels = load_labels(jobs.ROOT / "labels.yaml")
+    labels.update({k: r["verdict"] == "pass" for k, r in human_verdicts(d).items()})  # this run's review wins
+    e = evaluate(f, labels)
     (d / f"eval_{f.stem}.json").write_text(json.dumps(e, indent=1))
     print(f"{model}: agreement {e['agreement']:.0%} on {e['labelled']} labelled images, caught {e['caught']} bad images, "
           f"false rejects {e['false_rejects']}, {e['sec_per_image']:.1f} s/image")
@@ -101,6 +105,11 @@ def main():
     g.add_argument("--thresholds", help="gate.yaml to use")
     g.add_argument("--check", action="append", default=[], help="yes/no question for the VLM judge (repeatable)")
     g.add_argument("--judge-model", default="qwen2.5vl:7b")
+    rv = sub.add_parser("review")
+    rv.add_argument("run")
+    rv.add_argument("--all", action="store_true", help="queue every image, not only the ones that need a person")
+    rv.add_argument("--port", type=int, default=8765)
+    rv.add_argument("--no-browser", action="store_true")
     for c in ("judge", "evaluate"):
         j = sub.add_parser(c)
         j.add_argument("run")
@@ -123,6 +132,12 @@ def main():
             print(json.dumps(st))
         else:
             print(f"{st['state']}  {st['activity']}  {st['progress']}%  eta {st['eta_minutes']} min\nlast: {st['last_result']}")
+        return
+
+    if a.cmd == "review":
+        from .review import serve
+        from .run import load_prompts
+        serve(run_dir(a.run), load_prompts(jobs.ROOT / "prompts.yaml"), a.all, a.port, open_browser=not a.no_browser)
         return
 
     if a.cmd == "gate":

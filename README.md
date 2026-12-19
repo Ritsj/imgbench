@@ -30,7 +30,11 @@ prompts.yaml ──► run: ComfyUI API (one graph per model) ──► images +
                                                               │
                  prompts.yaml checks ──► judge: local VLM (Ollama) yes/no per check
                                                               │
-                     labels.yaml ──► evaluate: judge vs manual review
+     human_checks + judge fails ──► review: a person passes/fails on a local page
+                                                              │
+                                          final verdict = human > judge > gate
+                                                              │
+       review.jsonl + labels.yaml ──► evaluate: judge vs human verdicts
                                                               │
                                  report: one HTML page, tables + image grid
 ```
@@ -56,6 +60,12 @@ prompts.yaml ──► run: ComfyUI API (one graph per model) ──► images +
 - **Gate** (`gate.yaml`): thresholds on those scores plus expected size. The
   starting values are guesses; calibrate them on a run by comparing the
   gate's verdicts with your own picks.
+- **Human review** (`imgbench review`): some questions shouldn't be left to a
+  model, like "does this look like a real photograph?". Prompts can carry
+  `human_checks`; those images, everything the judge failed, and cases where
+  gate and judge disagree go to a local review page (keyboard: p/f/r/j/k).
+  Verdicts are stored with a reason, override the automatic ones, and become
+  labels for measuring the judge.
 - **Resumable and polite with the GPU:** finished images are skipped on
   restart. On my desktop the work runs under a lease from a local GPU job
   handler, so it pauses when the GPU is needed elsewhere; elsewhere that is a no-op.
@@ -70,7 +80,8 @@ imgbench run --models flux2-klein-4b --prompts text-sign,text-poster --seeds 1,2
 imgbench gate image.png --prompt "a lighthouse at dusk" --size 1920x1080   # exit 1 on fail
 imgbench gate image.png --prompt "..." --check "Is there exactly one lighthouse?"  # + VLM judge
 imgbench judge RUN --model qwen3-vl:8b   # VLM answers every prompt's checks
-imgbench evaluate RUN --model qwen3-vl:8b   # judge vs manual labels (labels.yaml)
+imgbench review RUN                  # human review page for what the models can't settle
+imgbench evaluate RUN --model qwen3-vl:8b   # judge vs human verdicts (review + labels.yaml)
 imgbench status --json               # job state (used by my dashboard)
 ```
 

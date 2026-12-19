@@ -36,6 +36,7 @@
     Portrait of an elderly woman knitting in an armchair, both hands visible holding
     the needles, window light, documentary photography
   checks: ["Are both hands visible?", "Does each hand have five fingers?", "Is she holding knitting needles?"]
+  human_checks: ["Does it look like a real photograph (skin, hands, needles, yarn)?"]
 
 - id: crowd
   category: people
@@ -43,6 +44,7 @@
     Busy city street market in the evening, people walking between stalls with
     string lights, candid street photography
   checks: ["Are there string lights?", "Are there people walking between market stalls?"]
+  human_checks: ["Do the people and faces look natural?"]
 
 - id: count-three
   category: composition
