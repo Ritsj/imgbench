@@ -1,0 +1,131 @@
+"""imgbench: benchmark local image models through ComfyUI, score the output, gate bad images.
+
+    imgbench models                          which models are installed
+    imgbench run [--models a,b] [--seeds 1,2] [--size 1344x768] [--prompts id,id] [--name NAME]
+                                             generate, then score and write the report
+    imgbench score RUN | imgbench report RUN redo one stage of a run
+    imgbench gate IMAGE --prompt "..."       pass/fail one image (exit 1 on fail), JSON out
+    imgbench status [--json]                 job state for the dashboard
+"""
+import argparse
+import json
+import sys
+import time
+import traceback
+
+from . import jobs
+from .models import MODELS, missing_files
+
+SCORE_GPU_MB = 2500
+
+
+def run_dir(name):
+    d = jobs.RUNS / name
+    if not d.exists():
+        sys.exit(f"no run {d}")
+    return d
+
+
+def do_score(d):
+    from .score import Scorer, score_run
+    jobs.update(state="running", run=d.name, activity="scoring: loading CLIP", progress=0, eta_min=0)
+    with jobs.lease(f"{d.name} score", gpu_mb=SCORE_GPU_MB):
+        scorer = Scorer()
+        t0 = time.time()
+
+        def progress(i, n):
+            rate = (time.time() - t0) / i
+            jobs.update(activity=f"scoring {i}/{n}", progress=i / n, eta_min=round((n - i) * rate / 60, 1))
+        score_run(d, scorer, progress)
+
+
+def do_report(d):
+    from .report import build
+    path, summary = build(d)
+    for s in summary:
+        print(f"{s['model']:16} pass {s['pass']:.0%}  CLIP {s['clip']:.1f}  aesthetic {s['aesthetic']:.2f}  "
+              f"{(s['warm_s'] or 0):.1f} s/img  VRAM {(s['vram_gb'] or 0):.1f} GB")
+    print(f"report: {path}")
+    return summary
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="imgbench", description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("models")
+    r = sub.add_parser("run")
+    r.add_argument("--models", default=",".join(MODELS))
+    r.add_argument("--seeds", default="1,2")
+    r.add_argument("--size", default="1344x768")
+    r.add_argument("--prompts", help="only these prompt ids")
+    r.add_argument("--prompt-file", default=str(jobs.ROOT / "prompts.yaml"))
+    r.add_argument("--name", help="run name (default: date and time); reuse one to resume it")
+    for c in ("score", "report"):
+        sub.add_parser(c).add_argument("run")
+    g = sub.add_parser("gate")
+    g.add_argument("image")
+    g.add_argument("--prompt", required=True)
+    g.add_argument("--size", help="expected WxH")
+    g.add_argument("--thresholds", help="gate.yaml to use")
+    s = sub.add_parser("status")
+    s.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+
+    if a.cmd == "models":
+        for name, spec in MODELS.items():
+            miss = missing_files(name)
+            print(f"{name:16} {'ok' if not miss else 'MISSING ' + ', '.join(miss):40} {spec['label']} · {spec['license']}")
+        return
+
+    if a.cmd == "status":
+        st = jobs.status()
+        if a.json:
+            print(json.dumps(st))
+        else:
+            print(f"{st['state']}  {st['activity']}  {st['progress']}%  eta {st['eta_minutes']} min\nlast: {st['last_result']}")
+        return
+
+    if a.cmd == "gate":
+        from .gate import check, thresholds
+        from .score import Scorer
+        with jobs.lease("gate", gpu_mb=SCORE_GPU_MB):
+            s, _ = Scorer().score(a.image, a.prompt)
+        size = tuple(int(x) for x in a.size.split("x")) if a.size else None
+        result = {**check(s, thresholds(a.thresholds), size), "scores": s}
+        print(json.dumps(result, indent=1))
+        sys.exit(0 if result["passed"] else 1)
+
+    try:
+        if a.cmd == "run":
+            from .run import generate, load_prompts
+            models = [m.strip() for m in a.models.split(",") if m.strip()]
+            if unknown := [m for m in models if m not in MODELS]:
+                sys.exit(f"unknown models {unknown}; known: {', '.join(MODELS)}")
+            w, h = (int(x) for x in a.size.split("x"))
+            if w % 16 or h % 16:
+                sys.exit("width and height must be multiples of 16")
+            d = jobs.RUNS / (a.name or time.strftime("%Y-%m-%d_%H%M"))
+            prompts = load_prompts(a.prompt_file, a.prompts.split(",") if a.prompts else None)
+            generate(d, models, prompts, [int(x) for x in a.seeds.split(",")], w, h)
+            do_score(d)
+            summary = do_report(d)
+        elif a.cmd == "score":
+            d = run_dir(a.run)
+            do_score(d)
+            summary = do_report(d)
+        else:
+            d = run_dir(a.run)
+            summary = do_report(d)
+        best = max(summary, key=lambda s: s["clip"])
+        jobs.finish(True, f"{d.name}: {sum(s['n'] for s in summary)} images, best CLIP {best['model']} "
+                          f"{best['clip']:.1f}")
+    except BaseException as e:
+        if not isinstance(e, SystemExit) or e.code not in (0, None):
+            jobs.finish(False, f"{a.cmd} failed: {type(e).__name__}: {str(e)[:160]}")
+            if not isinstance(e, (SystemExit, KeyboardInterrupt)):
+                traceback.print_exc()
+        raise
+
+
+if __name__ == "__main__":
+    main()

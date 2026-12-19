@@ -1,0 +1,114 @@
+# The benchmark prompt set. Each prompt tests one thing that tends to break.
+# `checks` are yes/no questions about the image, for a vision-model judge
+# (planned); CLIP score alone can't tell whether there are three cups or four.
+
+- id: interior-rain
+  category: photoreal
+  prompt: >-
+    Dark cozy bedroom at night, rain streaming down a large window, a single warm
+    bedside lamp, deep teal and blue-green tones, photorealistic, 35 mm, soft depth of field
+  checks: ["Is it night?", "Is there rain on a window?", "Is there exactly one lamp lit?"]
+
+- id: forest-morning
+  category: photoreal
+  prompt: >-
+    Misty pine forest at sunrise, light rays through the trees, dew on ferns in the
+    foreground, landscape photograph, high detail
+  checks: ["Are there visible light rays?", "Are there ferns in the foreground?"]
+
+- id: product-shot
+  category: commercial
+  prompt: >-
+    Studio product photo of a matte black wireless headphone on a light grey
+    pedestal, soft box lighting, clean background, advertising photography
+  checks: ["Is the headphone black?", "Is the background plain?"]
+
+- id: food
+  category: commercial
+  prompt: >-
+    Overhead photo of a bowl of ramen with a soft-boiled egg, spring onions and
+    nori on a dark wooden table, chopsticks resting on the bowl
+  checks: ["Is there a halved egg?", "Are there chopsticks?"]
+
+- id: portrait-hands
+  category: people
+  prompt: >-
+    Portrait of an elderly woman knitting in an armchair, both hands visible holding
+    the needles, window light, documentary photography
+  checks: ["Are both hands visible?", "Does each hand have five fingers?", "Is she holding knitting needles?"]
+
+- id: crowd
+  category: people
+  prompt: >-
+    Busy city street market in the evening, people walking between stalls with
+    string lights, candid street photography
+  checks: ["Are there string lights?", "Do the faces look natural?"]
+
+- id: count-three
+  category: composition
+  prompt: >-
+    Three red apples and two green pears on a white plate, photographed from above
+  checks: ["Are there exactly three red apples?", "Are there exactly two green pears?"]
+
+- id: spatial
+  category: composition
+  prompt: >-
+    A blue ceramic mug to the left of a yellow notebook, a pencil lying on top of
+    the notebook, on a wooden desk
+  checks: ["Is the mug left of the notebook?", "Is the mug blue?", "Is the pencil on the notebook?"]
+
+- id: text-sign
+  category: text
+  prompt: >-
+    A small cafe storefront with a wooden sign above the door that reads "OPEN DAILY",
+    street-level photo, afternoon light
+  checks: ["Does the sign read OPEN DAILY, spelled correctly?"]
+
+- id: text-poster
+  category: text
+  prompt: >-
+    Minimalist concert poster, the word "NORDLYS" in large white letters over a
+    green aurora sky, flat graphic design
+  checks: ["Does the poster read NORDLYS, spelled correctly?", "Is there an aurora?"]
+
+- id: watercolor
+  category: style
+  prompt: >-
+    Watercolor illustration of a lighthouse on a rocky coast, loose brush strokes,
+    paper texture visible, muted blues
+  checks: ["Does it look like a watercolor painting?", "Is there a lighthouse?"]
+
+- id: isometric
+  category: style
+  prompt: >-
+    Isometric 3D illustration of a tiny server room, glowing blue racks, cables,
+    a small desk with a laptop, clean pastel colors
+  checks: ["Is the view isometric?", "Are there server racks?"]
+
+- id: rpg-tavern
+  category: fantasy
+  prompt: >-
+    Interior of a medieval fantasy tavern, a bard playing a lute by the fireplace,
+    adventurers at wooden tables, warm candle light, detailed concept art
+  checks: ["Is someone playing a lute?", "Is there a fireplace?"]
+
+- id: rpg-character
+  category: fantasy
+  prompt: >-
+    Full-body character portrait of a dwarf blacksmith with a braided red beard,
+    leather apron, holding a hammer, standing in a forge, fantasy art
+  checks: ["Is the beard red and braided?", "Is the character holding a hammer?", "Is the full body visible?"]
+
+- id: night-city
+  category: lighting
+  prompt: >-
+    Rainy city street at night, neon signs reflected in puddles, a lone cyclist with
+    an umbrella, cinematic, shallow depth of field
+  checks: ["Are there reflections in puddles?", "Is there a cyclist?"]
+
+- id: backlight
+  category: lighting
+  prompt: >-
+    A dog running on a beach at sunset, strong backlight, sand spray, silhouette
+    against the sun, telephoto photo
+  checks: ["Is there a dog?", "Is the scene backlit at sunset?"]

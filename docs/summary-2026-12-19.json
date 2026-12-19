@@ -1,0 +1,44 @@
+[
+ {
+  "model": "zimage-turbo",
+  "label": "Z-Image Turbo 6B (GGUF Q6_K)",
+  "license": "Apache-2.0",
+  "steps": 9,
+  "n": 32,
+  "warm_s": 19.97266666666667,
+  "cold_s": 26.04,
+  "vram_gb": 6.216796875,
+  "clip": 29.609375,
+  "aesthetic": 5.7184375,
+  "pass": 0.9375,
+  "diversity": 0.04288125
+ },
+ {
+  "model": "flux2-klein-4b",
+  "label": "FLUX.2 klein 4B distilled (FP8)",
+  "license": "Apache-2.0",
+  "steps": 4,
+  "n": 32,
+  "warm_s": 5.1248387096774195,
+  "cold_s": 10.58,
+  "vram_gb": 6.595703125,
+  "clip": 30.3771875,
+  "aesthetic": 5.8396875,
+  "pass": 0.9375,
+  "diversity": 0.04709375
+ },
+ {
+  "model": "realvisxl-v5",
+  "label": "RealVisXL V5 (SDXL fine-tune, FP16)",
+  "license": "OpenRAIL++-M",
+  "steps": 30,
+  "n": 32,
+  "warm_s": 13.60483870967742,
+  "cold_s": 19.18,
+  "vram_gb": 6.634765625,
+  "clip": 29.585,
+  "aesthetic": 5.8084375,
+  "pass": 0.9375,
+  "diversity": 0.0976375
+ }
+]

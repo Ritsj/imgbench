@@ -1,0 +1,26 @@
+# Manual review of run 2026-12-19_full, for measuring a future judge.
+# pass = every check in prompts.yaml holds for that image.
+zimage-turbo:
+  text-sign: {1: pass, 2: pass}
+  text-poster: {1: pass, 2: pass}
+  count-three: {1: fail, 2: pass}
+  spatial: {1: pass, 2: pass}
+  portrait-hands: {1: pass, 2: pass}
+  rpg-character: {1: pass, 2: pass}
+  crowd: {1: pass, 2: pass}
+flux2-klein-4b:
+  text-sign: {1: pass, 2: pass}
+  text-poster: {1: pass, 2: pass}
+  count-three: {1: fail, 2: fail}
+  spatial: {1: pass, 2: pass}
+  portrait-hands: {1: pass, 2: pass}
+  rpg-character: {1: pass, 2: pass}   # fake watermark text in corners
+  crowd: {1: pass, 2: pass}
+realvisxl-v5:
+  text-sign: {1: pass, 2: fail}
+  text-poster: {1: fail, 2: fail}
+  count-three: {1: fail, 2: fail}
+  spatial: {1: fail, 2: fail}
+  portrait-hands: {1: fail, 2: fail}
+  rpg-character: {1: fail, 2: fail}
+  crowd: {1: pass, 2: pass}

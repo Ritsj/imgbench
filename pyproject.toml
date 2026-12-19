@@ -1,0 +1,27 @@
+[project]
+name = "imgbench"
+version = "0.1.0"
+description = "Benchmark and quality-gate local image models through ComfyUI's API"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "pillow",
+    "pyyaml",
+    "torch",
+    "transformers>=4.40",
+]
+
+[project.scripts]
+imgbench = "imgbench.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

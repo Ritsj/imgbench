@@ -1,0 +1,7 @@
+# Quality gate thresholds. First guesses: calibrate after a benchmark run.
+min_clip: 24.0        # prompt adherence, 100 × CLIP cosine
+min_aesthetic: 4.5    # LAION aesthetic predictor, 1–10
+min_sharpness: 40.0   # Laplacian variance at 1024 px width
+max_clipped: 0.15     # share of crushed (≤2) or blown (≥253) pixels
+min_luma: 12.0        # mean brightness, 0–255; the dark house style sits low, so keep this low
+max_luma: 240.0
