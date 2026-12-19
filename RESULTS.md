@@ -73,7 +73,7 @@ verdicts with the manual review in `labels.yaml` (42 images, 14 of them bad).
 
 | Gate | Bad images caught | Good images rejected | Agreement | Sec/image |
 |---|---|---|---|---|
-| CLIP + pixel thresholds | 0/14 | 5/28 | 55 % | < 1 |
+| CLIP + pixel thresholds | 0/14 | 6/28 | 52 % | < 1 |
 | qwen2.5vl:7b judge | 9/14 | 1/28 | 86 % | 3.5 |
 | **qwen3-vl:8b judge** | **13/14** | **0/28** | **98 %** | 7.7–12.5 |
 
