@@ -12,8 +12,10 @@ every image. It answers three questions:
 2. **Which model follows prompts best, and where does each one break?** 16
    prompts, each aimed at a known weak spot (counting, spatial layout, text in
    the image, hands, crowds, styles, hard light), scored per category.
-3. **Is this image good enough to use?** A gate with explicit thresholds that
-   returns pass/fail plus the reasons, usable from any pipeline.
+3. **Is this image good enough to use?** A gate that returns pass/fail plus
+   the reasons, usable from any pipeline: cheap thresholds, then a local
+   vision-language model that answers yes/no checks about the image, itself
+   measured against manual review.
 
 ## How it works
 
@@ -25,6 +27,10 @@ prompts.yaml ──► run: ComfyUI API (one graph per model) ──► images +
                                    exposure, seed diversity
                                                               │
                      gate.yaml ──► gate: pass / fail + reasons
+                                                              │
+                 prompts.yaml checks ──► judge: local VLM (Ollama) yes/no per check
+                                                              │
+                     labels.yaml ──► evaluate: judge vs manual review
                                                               │
                                  report: one HTML page, tables + image grid
 ```
@@ -62,6 +68,9 @@ imgbench models                      # which model files are installed
 imgbench run                         # all models × prompts × seeds 1,2 at 1344×768
 imgbench run --models flux2-klein-4b --prompts text-sign,text-poster --seeds 1,2,3,4
 imgbench gate image.png --prompt "a lighthouse at dusk" --size 1920x1080   # exit 1 on fail
+imgbench gate image.png --prompt "..." --check "Is there exactly one lighthouse?"  # + VLM judge
+imgbench judge RUN --model qwen3-vl:8b   # VLM answers every prompt's checks
+imgbench evaluate RUN --model qwen3-vl:8b   # judge vs manual labels (labels.yaml)
 imgbench status --json               # job state (used by my dashboard)
 ```
 
@@ -88,9 +97,6 @@ See [RESULTS.md](RESULTS.md).
 
 ## Next
 
-- **Vision-model judge:** a local VLM answers the yes/no `checks` in
-  `prompts.yaml` ("are there exactly three apples?", "is the sign spelled
-  OPEN DAILY?"), the things CLIP can't see. Then measure how often the judge
-  agrees with a human pick.
+- A watermark/logo check on every prompt, and a bigger labelled set.
 - **Preference model** (PickScore or ImageReward) as a second opinion next to the aesthetic score.
 - **Video:** the same harness for image-to-video models, scoring temporal consistency.

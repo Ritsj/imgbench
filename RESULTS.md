@@ -63,3 +63,37 @@ to miss, against the yes/no `checks` in `prompts.yaml`:
      exist) before trusting it.
   3. Keep CLIP, sharpness and exposure only as cheap pre-filters, with
      per-category thresholds (crowd and graphic-design prompts need lower ones).
+
+## Update: a vision-model judge
+
+`imgbench judge` asks a local VLM (Ollama) each yes/no check in
+`prompts.yaml`, one call per check, with structured output: the model
+describes what it sees before it answers. `imgbench evaluate` compares the
+verdicts with the manual review in `labels.yaml` (42 images, 14 of them bad).
+
+| Gate | Bad images caught | Good images rejected | Agreement | Sec/image |
+|---|---|---|---|---|
+| CLIP + pixel thresholds | 0/14 | 5/28 | 55 % | < 1 |
+| qwen2.5vl:7b judge | 9/14 | 1/28 | 86 % | 3.5 |
+| **qwen3-vl:8b judge** | **13/14** | **0/28** | **98 %** | 7.7–12.5 |
+
+**One check was changed after seeing results.** "Do the faces look natural?"
+(crowd prompt) was rejected for every crowd image by both judges. The judge is
+told the images are AI-generated, and with faces a few pixels tall, "natural"
+has no objective answer. It was replaced with "Are there people walking between
+market stalls?". Before the change qwen3-vl had 6 false rejects, all from that
+check. Lesson: a check has to be answerable from the pixels.
+
+**Spot check outside the labelled set.** On the 54 unlabelled images qwen3-vl
+flagged 7. By eye, 6 are real errors (two lamps instead of one; no cyclist;
+flat-backed guitars where the prompt asked for a lute) and 1 is debatable
+(a lute-like instrument). One error went unflagged (a second night-city image
+without a cyclist).
+
+**Caveats:** 42 labelled images is a small sample, and the labels come from a
+single reviewer. The judge is the slowest step (about 8 s/image vs 5 s to
+generate with klein), so in a pipeline it runs on the candidates you're about
+to use, not on everything.
+
+**Next:** add a check for invented watermarks/logos to every prompt (klein put
+fake logos in the corners of 4 fantasy images), and grow the labelled set.

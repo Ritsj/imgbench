@@ -4,7 +4,10 @@
     imgbench run [--models a,b] [--seeds 1,2] [--size 1344x768] [--prompts id,id] [--name NAME]
                                              generate, then score and write the report
     imgbench score RUN | imgbench report RUN redo one stage of a run
-    imgbench gate IMAGE --prompt "..."       pass/fail one image (exit 1 on fail), JSON out
+    imgbench judge RUN [--model M] [--labelled]  VLM judge answers each prompt's checks
+    imgbench evaluate RUN [--model M]        judge vs the manual review in labels.yaml
+    imgbench gate IMAGE --prompt "..." [--check "Is ...?"]...
+                                             pass/fail one image (exit 1 on fail), JSON out
     imgbench status [--json]                 job state for the dashboard
 """
 import argparse
@@ -49,6 +52,35 @@ def do_report(d):
     return summary
 
 
+def do_judge(d, model, labelled):
+    from .judge import judge_run, load_labels
+    from .run import load_prompts
+    only = set(load_labels(jobs.ROOT / "labels.yaml")) if labelled else None
+    jobs.update(state="running", run=d.name, activity=f"judging with {model}", progress=0, eta_min=0)
+    t0 = time.time()
+
+    def progress(i, n):
+        rate = (time.time() - t0) / i
+        jobs.update(activity=f"judge {model} {i}/{n}", progress=i / n, eta_min=round((n - i) * rate / 60, 1))
+    return judge_run(d, load_prompts(jobs.ROOT / "prompts.yaml"), model, only, progress)
+
+
+def do_evaluate(d, model):
+    from .judge import evaluate, load_labels
+    f = d / f"judge_{model.replace(':', '_').replace('/', '_')}.jsonl"
+    if not f.exists():
+        sys.exit(f"no judge results {f.name}: run `imgbench judge {d.name} --model {model}` first")
+    e = evaluate(f, load_labels(jobs.ROOT / "labels.yaml"))
+    (d / f"eval_{f.stem}.json").write_text(json.dumps(e, indent=1))
+    print(f"{model}: agreement {e['agreement']:.0%} on {e['labelled']} labelled images, caught {e['caught']} bad images, "
+          f"false rejects {e['false_rejects']}, {e['sec_per_image']:.1f} s/image")
+    for m in e["misses"]:
+        print(f"  missed: {' '.join(map(str, m))}")
+    for fr in e["false_reject_detail"]:
+        print(f"  false reject: {' '.join(map(str, fr['image']))}: {' | '.join(fr['failed'])}")
+    return e
+
+
 def main():
     ap = argparse.ArgumentParser(prog="imgbench", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -67,6 +99,14 @@ def main():
     g.add_argument("--prompt", required=True)
     g.add_argument("--size", help="expected WxH")
     g.add_argument("--thresholds", help="gate.yaml to use")
+    g.add_argument("--check", action="append", default=[], help="yes/no question for the VLM judge (repeatable)")
+    g.add_argument("--judge-model", default="qwen2.5vl:7b")
+    for c in ("judge", "evaluate"):
+        j = sub.add_parser(c)
+        j.add_argument("run")
+        j.add_argument("--model", default="qwen2.5vl:7b")
+        if c == "judge":
+            j.add_argument("--labelled", action="store_true", help="only the images in labels.yaml")
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -92,6 +132,13 @@ def main():
             s, _ = Scorer().score(a.image, a.prompt)
         size = tuple(int(x) for x in a.size.split("x")) if a.size else None
         result = {**check(s, thresholds(a.thresholds), size), "scores": s}
+        if a.check:
+            from .judge import judge_image
+            v = judge_image(a.judge_model, a.image, a.prompt, a.check)
+            result["judge"] = v["checks"]
+            result["reasons"] += [f"judge: no to '{c['question']}' ({c['observation'][:120]})"
+                                  for c in v["checks"] if c["answer"] != "yes"]
+            result["passed"] = not result["reasons"]
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["passed"] else 1)
 
@@ -109,6 +156,14 @@ def main():
             generate(d, models, prompts, [int(x) for x in a.seeds.split(",")], w, h)
             do_score(d)
             summary = do_report(d)
+        elif a.cmd in ("judge", "evaluate"):
+            d = run_dir(a.run)
+            if a.cmd == "judge":
+                do_judge(d, a.model, a.labelled)
+            e = do_evaluate(d, a.model)
+            jobs.finish(True, f"judge {a.model}: agreement {e['agreement']:.0%}, caught {e['caught']}, "
+                              f"false rejects {e['false_rejects']}")
+            return
         elif a.cmd == "score":
             d = run_dir(a.run)
             do_score(d)
