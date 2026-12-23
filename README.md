@@ -5,7 +5,30 @@ automatically, and reject bad ones with a quality gate.
 
 I built it to choose the image model for a video pipeline that runs on one 8 GB
 GPU, and to stop bad generations from reaching the edit without me looking at
-every image. It answers three questions:
+every image.
+
+![Hands and RPG character prompts on three models](docs/characters.jpg)
+
+## At a glance
+
+- **Three models, same prompts and seeds:** Z-Image Turbo, FLUX.2 klein 4B and
+  RealVisXL V5, on 16 prompts aimed at known weak spots, with time per image
+  and peak VRAM measured.
+- **Three layers of checks:** an automatic gate (CLIP and aesthetic scores), a
+  local vision model as judge (qwen3-vl), and a review page where a person
+  settles what the machines can't. Every verdict is saved with the run.
+- **The judge is measured, not trusted:** against 49 human-reviewed images it
+  agreed 88 % of the time, caught 20 of 26 bad images and rejected none of 23
+  good ones.
+- **What scores miss:** RealVisXL tied Z-Image on CLIP score but got 1 of 12
+  prompts right. CLIP doesn't read text or count objects.
+- **A decision:** final pass rate after review was 91 % for Z-Image, 81 % for
+  klein and 47 % for RealVisXL. Z-Image became the main image model for
+  [previz](https://github.com/Ritsj/previz).
+
+## What it answers
+
+It answers three questions:
 
 1. **Which model fits?** Same prompts, same seeds, same size on each model;
    time per image, model load time and peak VRAM measured per model.
